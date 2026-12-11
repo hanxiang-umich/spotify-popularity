@@ -1,0 +1,139 @@
+{
+  "audit_rows": {
+    "raw_rows": 114000,
+    "missing_text_rows": 1,
+    "duration_zero": 0,
+    "tempo_zero": 157,
+    "time_signature_zero": 163,
+    "rows_after_cleaning": 113999,
+    "n_genres": 114,
+    "rows_per_genre_min": 999,
+    "rows_per_genre_max": 1000
+  },
+  "audit_tracks": {
+    "unique_track_ids": 89740,
+    "track_ids_in_multiple_genres": 16299,
+    "duplicate_rows_removed": 24259,
+    "dup_ids_with_inconsistent_popularity": 720,
+    "same_artist_title_extra_ids": 8534,
+    "tracks": 89740
+  },
+  "popularity_tracks": {
+    "mean": 33.19880766659238,
+    "median": 33.0,
+    "sd": 20.58064029656124,
+    "zero_share": 0.10527078225986182,
+    "zero_n": 9447,
+    "hit_share": 0.03483396478716291,
+    "hit_n": 3126
+  },
+  "popularity_raw_rows": {
+    "mean": 33.2385350877193,
+    "zero_n": 16020
+  },
+  "zero_share_top_genres": {
+    "jazz": 0.681,
+    "iranian": 0.656,
+    "romance": 0.636,
+    "soul": 0.611,
+    "latin": 0.588
+  },
+  "kruskal_genre": {
+    "H": 31286.291437375272,
+    "p": 0.0,
+    "epsilon2": 0.2744459678009726,
+    "k": 114
+  },
+  "mannwhitney_explicit": {
+    "U": 348321121.5,
+    "p": 4.724665067086304e-50,
+    "rank_biserial": 0.10227270958012658,
+    "median_explicit": 37.0,
+    "median_clean": 33.0,
+    "n_explicit": 7704,
+    "n_clean": 82036
+  },
+  "kruskal_duration_quartiles": {
+    "H": 637.3666612536755,
+    "p": 7.987347136353218e-138,
+    "epsilon2": 0.007102448893498652,
+    "medians": [
+      30.0,
+      35.0,
+      36.5,
+      31.0
+    ]
+  },
+  "spearman_audio": {
+    "danceability": {
+      "rho": 0.05529387018468705,
+      "p": 1.0282931393681152e-61
+    },
+    "energy": {
+      "rho": -0.01574489041745069,
+      "p": 2.3950525317784483e-06
+    },
+    "key": {
+      "rho": 0.004197715608160043,
+      "p": 0.20857901530554904
+    },
+    "loudness": {
+      "rho": 0.06723745426570915,
+      "p": 2.0028347867060135e-90
+    },
+    "mode": {
+      "rho": -0.015473116585192319,
+      "p": 3.5618244904374604e-06
+    },
+    "speechiness": {
+      "rho": -0.06705014148997156,
+      "p": 6.240597639455586e-90
+    },
+    "acousticness": {
+      "rho": 0.010250163323555423,
+      "p": 0.0021359913804217343
+    },
+    "instrumentalness": {
+      "rho": -0.12440717348012634,
+      "p": 2.3923837448787042e-306
+    },
+    "liveness": {
+      "rho": -0.01147281249692883,
+      "p": 0.0005883393173287658
+    },
+    "valence": {
+      "rho": -0.010685744068326659,
+      "p": 0.0013688682195946112
+    },
+    "tempo": {
+      "rho": 0.00899049265619011,
+      "p": 0.007125763347226857
+    },
+    "time_signature": {
+      "rho": 0.04284663783324728,
+      "p": 1.1203757855882914e-37
+    },
+    "duration_min": {
+      "rho": 0.01275121445628759,
+      "p": 0.00013348582486328355
+    },
+    "explicit": {
+      "rho": 0.04965844797054915,
+      "p": 4.126344173764967e-50
+    }
+  },
+  "genres_zero_over_50pct": 7,
+  "genres_zero_over_20pct": 29,
+  "zero_rows_share_from_over20_genres": 0.7157125912978338,
+  "zero_tracks_with_nonzero_other_version": 0.3048586852969197,
+  "nonzero_genre_median_low": {
+    "latin": 2.0,
+    "iranian": 6.0,
+    "romance": 7.0
+  },
+  "nonzero_genre_median_high": {
+    "electro": 67.0,
+    "pop": 67.0,
+    "dance": 68.5
+  }
+}

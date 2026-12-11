@@ -1,0 +1,6 @@
+# Tested with Python 3.13 and the versions noted on the right.
+pandas>=2.0        # 3.0.5
+numpy>=1.24        # 2.5.3
+scipy>=1.10        # 1.18.1
+scikit-learn>=1.6,<1.11   # 1.9.1 (GroupKFold(shuffle=True) needs >=1.6)
+matplotlib>=3.7    # 3.11.2

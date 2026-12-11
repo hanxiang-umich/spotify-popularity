@@ -1,0 +1,157 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125em\kern-.1667em X}}
+
+\begin{document}
+
+\title{What Makes a Song Popular? Audio Features, Genre, and Catalogue Context in 114K Spotify Tracks}
+
+\author{\IEEEauthorblockN{Hanxiang Liu}
+\IEEEauthorblockA{\textit{DATASCI 507: Data Science Analytics using Python} \\
+\textit{University of Michigan}\\
+Ann Arbor, MI, USA}}
+
+\maketitle
+
+\begin{abstract}
+Can a track's Spotify popularity be predicted from how it sounds? We study 114{,}000 rows (89{,}740 unique tracks, 114 genres) of the open Spotify Tracks dataset on Hugging Face. Popularity is modelled in two parts: whether a track scores exactly zero, and how popular it is otherwise. Gradient-boosted trees are evaluated with artist-grouped cross-validation, so every test artist is unseen, and features are added in blocks: audio, genre, artist and catalogue context, and title text. Audio features alone explain little ($R^2=0.165$, RMSE $16.6$ on non-zero tracks). Adding genre raises $R^2$ to $0.456$, and the full model reaches $R^2=0.535$ (RMSE $12.4$, MAE $8.7$) against a mean baseline of RMSE $18.1$. When artists are seen in training, the artist's own track record lifts $R^2$ to $0.659$. Zero popularity is mostly a catalogue artefact: it is concentrated in 29 genres and predicted with ROC-AUC $0.917$. Effects of single audio features are small and often reverse sign between genres, so no universal ``hit recipe'' emerges.
+\end{abstract}
+
+\begin{IEEEkeywords}
+music popularity, hit song science, gradient boosting, grouped cross-validation, Spotify
+\end{IEEEkeywords}
+
+\section{Introduction}
+Streaming platforms host far more music than anyone can hear, and attention is heavily concentrated on a small share of tracks. Whether that success can be read from the audio itself, a goal known as \emph{hit song science}, has been debated for nearly two decades. Pachet and Roy found in a large-scale evaluation that standard audio features could not learn popularity, and concluded that hit song science was ``not yet a science'' \cite{pachet2008}. Later work reported positive results in narrower settings: Herremans \emph{et al.} predicted top-10 dance hits from audio descriptors \cite{herremans2014}, and Interiano \emph{et al.} analysed more than 500{,}000 UK releases, finding that successful songs were happier and more party-like and that a ``superstar'' artist variable markedly improved prediction \cite{interiano2018}. Lee and Lee proposed several popularity metrics and evaluated audio-based prediction for each \cite{lee2018}.
+
+Recent state-of-the-art systems are multimodal. HitMusicNet fuses audio, lyrics, and metadata in an end-to-end network \cite{martin2020}. GAMENet (2025) gates modality-specific experts for audio, lyrics, and social metadata and adds artist career-trajectory features; on the 113k-track Music4All dataset it improved $R^2$ by 12\% over simple concatenation \cite{choudhary2025gamenet}, and the same group showed that LLM-derived lyric embeddings add signal beyond audio \cite{choudhary2025lyrics}. A recurring theme is that context outside the audio (artist, text, history) carries much of the signal. Experimental evidence explains why: in an artificial music market with 14{,}341 participants, social influence made success both more unequal and less predictable \cite{salganik2006}.
+
+Most prior studies predict chart position for one chart. This project instead models Spotify's continuous popularity score across 114 genres. \textbf{Goal:} quantify how much of the variance in popularity is explained by (A) audio features, (B) genre, (C) artist and catalogue context, and (D) title text, when predicting for \emph{unseen} artists, and test whether single audio features act consistently across genres. We answer three questions: RQ1, how popularity differs across genres, explicit content, and duration; RQ2, how much each feature block adds; and RQ3, which features drive the predictions and whether their effects hold within genres.
+
+\section{Method}
+\subsection{Dataset}
+We use the open \url{maharshipandya/spotify-tracks-dataset} dataset from the Hugging Face Hub \cite{dataset}. It has 114{,}000 rows and 20 columns: identifiers (track, album, artists, title), the target \texttt{popularity} (an integer from 0 to 100 computed by Spotify, mostly from recent plays), 14 audio and metadata features (danceability, energy, key, loudness, mode, speechiness, acousticness, instrumentalness, liveness, valence, tempo, time signature, duration, explicit), and \texttt{track\_genre}. Each of the 114 genres holds 999--1{,}000 rows by construction.
+
+\subsection{Cleaning}
+One row with missing text fields was dropped. Tempo $=0$ (157 rows) and time signature $=0$ (163 rows) are physically impossible and were set to missing; gradient boosting handles missing values natively. The raw file has one row per (track, genre) pair: 16{,}299 track IDs appear under more than one genre, so 24{,}259 duplicate rows were removed, leaving 89{,}740 unique tracks. Genre-level statistics use the raw rows; all models use unique tracks, keeping the first genre plus the number of genres listing the track.
+
+\subsection{Problem formulation}
+Let $\mathbf{x}_i$ be the features of track $i$ and $y_i\in\{0,\dots,100\}$ its popularity. Following the hurdle idea, we split the problem in two:
+\begin{align}
+\text{Part 1:}&\quad \hat{p}_i = P(y_i=0\mid\mathbf{x}_i) && \text{(classification)}\\
+\text{Part 2:}&\quad \hat{y}_i = E[y_i\mid\mathbf{x}_i,\,y_i>0] && \text{(regression)}
+\end{align}
+Part 1 uses all 89{,}740 tracks and is scored by ROC-AUC and PR-AUC. Part 2 uses the 80{,}293 non-zero tracks and is scored by RMSE, MAE, and $R^2$.
+
+\subsection{Feature blocks}
+\textbf{A, audio:} the 14 audio and metadata features above. \textbf{B, genre:} primary genre, target-encoded inside each training fold \cite{micci2001}, plus the number of genres listing the track. \textbf{C, artist and catalogue context (no target used):} number of credited artists, the primary artist's track, album, and genre counts, album size, and the number of track IDs that share the same artist and title (single, album, and compilation versions). \textbf{D, title text:} character 2--4-gram TF-IDF of the title reduced to 20 dimensions by truncated SVD and fitted inside each fold, title length, version keywords (remix, live, remaster, feat., \dots), and the dominant Unicode writing script (Latin, Hangul, kana, CJK, Cyrillic, \dots).
+
+\subsection{Models and validation}
+We use histogram-based gradient-boosted trees \cite{friedman2001,ke2017} from scikit-learn \cite{sklearn} (400 iterations max, learning rate 0.06, 31 leaves, early stopping), compared with a mean predictor and ridge regression. Blocks are added one at a time (A, A+B, A+B+C, A+B+C+D). The main protocol is 5-fold \texttt{GroupKFold} grouped by primary artist (17{,}088 artists among non-zero tracks): no artist, and therefore no other version of the same song, appears in both training and test folds. A secondary \emph{seen-artist} protocol uses shuffled 5-fold CV and adds the artist's out-of-fold mean popularity (target encoding). All preprocessing is inside scikit-learn pipelines, so every fitted step sees only training data.
+
+\subsection{Statistical tests and interpretation}
+For RQ1 we use the Kruskal--Wallis test \cite{kruskal1952} with effect size $\varepsilon^2=H/((n^2-1)/(n+1))$, the Mann--Whitney test with rank-biserial correlation, and Spearman correlation. For RQ3 we compute permutation importance \cite{breiman2001} on an 8{,}000-track held-out sample (5 repeats), and within-genre Spearman correlations between audio features and popularity for 12 genres.
+
+\section{Results}
+\subsection{Data pipeline and exploratory findings (RQ1)}
+Unique-track popularity has mean 33.2, median 33, and SD 20.6. Only 3{,}126 tracks (3.5\%) reach 70 or more, and 9{,}447 (10.5\%) score exactly 0 (Fig.~\ref{fig:dist}a). The zeros are not spread evenly: in 7 genres (jazz, Iranian, romance, soul, Latin, country, rock) more than half the rows are zero, and the 29 genres above 20\% account for 71.6\% of all zero rows (Fig.~\ref{fig:dist}b). For 30.5\% of zero-popularity tracks, another track ID with the same artist and title has positive popularity, which points to duplicate releases rather than unheard songs. This finding motivated the two-part model.
+
+Genre is the strongest single factor: Kruskal--Wallis gives $H=31{,}286$ across 114 genres ($p<10^{-300}$, $\varepsilon^2=0.27$). Explicit tracks are slightly more popular (median 37 vs.\ 33, $p=4.7\times10^{-50}$), but the effect is small (rank-biserial $r=0.10$), as is the effect of duration (quartile medians 30, 35, 36.5, 31; $\varepsilon^2=0.007$). Pooled Spearman correlations between audio features and popularity are all weak; the largest is instrumentalness ($\rho=-0.12$).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig1_distribution_genres.pdf}
+\caption{(a) Popularity of the 89{,}740 unique tracks; exact zeros are drawn as a separate spike. (b) Share of rows with popularity 0 in each of the 114 genres; genres above 50\% are highlighted.}
+\label{fig:dist}
+\end{figure*}
+
+\subsection{Zero-popularity classifier (Part 1)}
+With 10.5\% prevalence, audio features alone give ROC-AUC 0.674 (PR-AUC 0.20). Adding genre raises this to 0.875 (0.48), catalogue context to 0.909 (0.64), and title text to 0.917 (0.67). Whether a track has any recent plays depends mainly on where it sits in the catalogue, not on how it sounds.
+
+\subsection{Model ladder for non-zero tracks (Part 2, RQ2)}
+Table~\ref{tab:ladder} and Fig.~\ref{fig:ladder} report cross-validated performance. With unseen artists, audio features explain 16.5\% of the variance with boosting and 7.2\% with a linear model, so their effect is mostly non-linear. Genre adds the largest gain (+0.29 $R^2$), catalogue context adds 0.06, and title text adds 0.02, giving a final $R^2=0.535$: RMSE falls from 18.1 to 12.4. When artists are seen in training, the same features reach 0.589 because other songs by the same artist leak information across folds. Adding the artist's own track record raises $R^2$ to 0.659 (MAE 6.9). Including the zero tracks in a single regression lowers the full model to $R^2=0.488$ (RMSE 14.7), which supports separating the two parts.
+
+\begin{table}[t]
+\caption{Five-fold cross-validated regression on 80{,}293 non-zero tracks (mean $\pm$ SD over folds).}
+\label{tab:ladder}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Model & Features & RMSE & MAE & $R^2$ \\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Unseen artists (GroupKFold by artist)}}\\
+Mean & -- & 18.13 & 15.13 & 0.000 \\
+Ridge & A & 17.46 & 14.35 & 0.072 $\pm$ .010\\
+GB & A & 16.55 & 13.20 & 0.165 $\pm$ .015\\
+GB & A+B & 13.35 & 9.26 & 0.456 $\pm$ .041\\
+GB & A+B+C & 12.57 & 8.83 & 0.518 $\pm$ .030\\
+GB & A+B+C+D & \textbf{12.36} & \textbf{8.66} & \textbf{0.535} $\pm$ .028\\
+\midrule
+\multicolumn{5}{@{}l}{\emph{Seen artists (shuffled KFold)}}\\
+GB & A+B+C+D & 11.62 & 8.01 & 0.589 $\pm$ .005\\
+GB & + artist target enc. & 10.59 & 6.88 & 0.659 $\pm$ .006\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig2_model_ladder.pdf}
+\caption{Cross-validated $R^2$ (error bars: SD over 5 folds) as feature blocks are added. A: audio, B: genre, C: artist and catalogue context, D: title text. GB: gradient boosting.}
+\label{fig:ladder}
+\end{figure*}
+
+\subsection{What drives the predictions (RQ3)}
+Permutation importance for the full unseen-artist model (Fig.~\ref{fig:imp}) is dominated by genre: shuffling it removes 0.90 of test $R^2$. The next features are all contextual: title character n-grams (0.033), the number of genres listing a track (0.033), and the number of versions of the same song (0.029). The most important audio feature, loudness, removes only 0.009.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig3_permutation_importance.pdf}
+\caption{Permutation importance (drop in held-out $R^2$, mean $\pm$ SD of 5 repeats) for the 12 most important features of the full model. The genre bar is truncated.}
+\label{fig:imp}
+\end{figure}
+
+Single audio features also act differently inside different genres (Fig.~\ref{fig:corr}). Of 96 genre--feature correlations, 38 are significant at $p<0.05$, and several features reverse sign. Loudness correlates positively with popularity in k-pop ($\rho=0.55$), classical (0.40), and pop (0.12) but negatively in sleep ($-0.35$), jazz ($-0.18$), country ($-0.14$), and hip-hop ($-0.11$). Acousticness is negative in k-pop ($-0.49$) and classical ($-0.34$) but positive in sleep (0.28) and ambient (0.15). Pooled correlations average these opposing effects towards zero, which helps explain why audio-only models perform poorly.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig4_within_genre_corr.pdf}
+\caption{Within-genre Spearman correlation between audio features and popularity (non-zero rows, 319--961 per genre). Dots mark $p<0.05$.}
+\label{fig:corr}
+\end{figure}
+
+\section{Conclusion}
+This project quantified how much of Spotify popularity can be predicted, and from what, using 89{,}740 tracks and artist-grouped cross-validation. Answering the three research questions: (RQ1) genre is the dominant factor ($\varepsilon^2=0.27$), while explicit content and duration have small effects; zero popularity is concentrated in 29 genres and often reflects duplicate releases. (RQ2) Audio features alone explain $R^2=0.165$; genre, catalogue context, and title text raise this to 0.535 for unseen artists, cutting RMSE by 32\% relative to the mean baseline, and the artist's own record raises it to 0.659 when the artist is known. A separate zero classifier reaches ROC-AUC 0.917. (RQ3) No audio feature matters much on its own, and the direction of an effect depends on genre. This is consistent with earlier doubts about audio-only hit prediction \cite{pachet2008} and with the importance of artist context \cite{interiano2018,choudhary2025gamenet}.
+
+\textbf{Limitations.} The dataset has no release dates, so older tracks cannot be compared fairly with new ones. Popularity is a snapshot taken at collection time, and genre labels come from the way the dataset was sampled, not from listener behaviour. Correlations are not causal. The transformer-based language identification and sentence embeddings planned in the proposal were replaced by Unicode-script and character n-gram features. Lyrics, audio embeddings, and release-date information, as used in recent multimodal models \cite{martin2020,choudhary2025gamenet}, are natural next steps.
+
+\textbf{Code and use of AI.} All analysis is in Python (pandas, SciPy, scikit-learn, Matplotlib) and is reproducible from the accompanying GitHub repository with one command. Generative AI was used for coding assistance and for editing the English; every number was produced by the code and every reference was checked against its source.
+
+\begin{thebibliography}{00}
+\bibitem{pachet2008} F. Pachet and P. Roy, ``Hit song science is not yet a science,'' in \emph{Proc. 9th Int. Conf. Music Information Retrieval (ISMIR)}, Philadelphia, PA, USA, 2008, pp. 355--360.
+\bibitem{herremans2014} D. Herremans, D. Martens, and K. S\"{o}rensen, ``Dance hit song prediction,'' \emph{J. New Music Res.}, vol. 43, no. 3, pp. 291--302, 2014.
+\bibitem{interiano2018} M. Interiano, K. Kazemi, L. Wang, J. Yang, Z. Yu, and N. L. Komarova, ``Musical trends and predictability of success in contemporary songs in and out of the top charts,'' \emph{R. Soc. Open Sci.}, vol. 5, no. 5, Art. no. 171274, 2018.
+\bibitem{lee2018} J. Lee and J.-S. Lee, ``Music popularity: Metrics, characteristics, and audio-based prediction,'' \emph{IEEE Trans. Multimedia}, vol. 20, no. 11, pp. 3173--3182, 2018.
+\bibitem{martin2020} D. Mart\'{i}n-Guti\'{e}rrez, G. Hern\'{a}ndez Pe\~{n}aloza, A. Belmonte-Hern\'{a}ndez, and F. \'{A}lvarez Garc\'{i}a, ``A multimodal end-to-end deep learning architecture for music popularity prediction,'' \emph{IEEE Access}, vol. 8, pp. 39361--39374, 2020.
+\bibitem{choudhary2025gamenet} Y. Choudhary, P. Rao, and P. Bhattacharyya, ``Who will top the charts? Multimodal music popularity prediction via adaptive fusion of modality experts and temporal engagement modeling,'' arXiv:2512.06259, 2025.
+\bibitem{choudhary2025lyrics} Y. Choudhary, P. Rao, and P. Bhattacharyya, ``Lyrics matter: Exploiting the power of learnt representations for music popularity prediction,'' arXiv:2512.05508, 2025.
+\bibitem{salganik2006} M. J. Salganik, P. S. Dodds, and D. J. Watts, ``Experimental study of inequality and unpredictability in an artificial cultural market,'' \emph{Science}, vol. 311, no. 5762, pp. 854--856, 2006.
+\bibitem{dataset} maharshipandya, ``Spotify Tracks Dataset,'' Hugging Face Datasets, 2023. [Online]. Available: \url{https://huggingface.co/datasets/maharshipandya/spotify-tracks-dataset}
+\bibitem{micci2001} D. Micci-Barreca, ``A preprocessing scheme for high-cardinality categorical attributes in classification and prediction problems,'' \emph{ACM SIGKDD Explorations Newsletter}, vol. 3, no. 1, pp. 27--32, 2001.
+\bibitem{friedman2001} J. H. Friedman, ``Greedy function approximation: A gradient boosting machine,'' \emph{Ann. Statist.}, vol. 29, no. 5, pp. 1189--1232, 2001.
+\bibitem{ke2017} G. Ke \emph{et al.}, ``LightGBM: A highly efficient gradient boosting decision tree,'' in \emph{Advances in Neural Information Processing Systems 30}, 2017, pp. 3146--3154.
+\bibitem{sklearn} F. Pedregosa \emph{et al.}, ``Scikit-learn: Machine learning in Python,'' \emph{J. Mach. Learn. Res.}, vol. 12, pp. 2825--2830, 2011.
+\bibitem{kruskal1952} W. H. Kruskal and W. A. Wallis, ``Use of ranks in one-criterion variance analysis,'' \emph{J. Amer. Statist. Assoc.}, vol. 47, no. 260, pp. 583--621, 1952.
+\bibitem{breiman2001} L. Breiman, ``Random forests,'' \emph{Mach. Learn.}, vol. 45, no. 1, pp. 5--32, 2001.
+\end{thebibliography}
+
+\end{document}

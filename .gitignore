@@ -1,0 +1,11 @@
+data/*.csv
+__pycache__/
+*.pyc
+report/*.aux
+report/*.log
+report/*.out
+report/pg-*.jpg
+report/z-*.jpg
+report/build.log
+results/*.log
+results_eda.log
