@@ -64,6 +64,7 @@ cd report && pdflatex main && pdflatex main
 
 Every random step uses the seed `507`. Two full runs produced identical results.
 
+
 ## Method in brief
 
 1. **Cleaning.** One row with missing text is dropped. Zeros in tempo and time signature are treated as missing. The file has one row per (track, genre) pair, so 24,259 duplicate rows are removed, leaving 89,740 unique tracks.
@@ -83,4 +84,4 @@ Every random step uses the seed `507`. Two full runs produced identical results.
 
 ## Use of generative AI
 
-Generative AI (Claude) was used for coding assistance and for editing the English of the report, following the U-M GenAI guidelines. All numbers in the report are produced by the code in this repository. Every reference was checked against its original source.
+Generative AI (Claude) was used for coding assistance and for editing the form of the report, following the U-M GenAI guidelines. All numbers in the report are produced by the code in this repository. Every reference was checked against its original source.
